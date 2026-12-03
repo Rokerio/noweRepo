@@ -3,8 +3,8 @@
 // @namespace    dawid.iglaots.tools
 // @updateURL    https://raw.githubusercontent.com/Rokerio/noweRepo/main/iglaots-kopiuj-zrodlo.user.js
 // @downloadURL  https://raw.githubusercontent.com/Rokerio/noweRepo/main/iglaots-kopiuj-zrodlo.user.js
-// @version      1.1
-// @description  Przyciski do kopiowania calej tresci strony (rowniez z ukrytych zakladek) lub kodu HTML
+// @version      1.2
+// @description  Przyciski do kopiowania tresci strony: tekst, wszystkie zakladki (autoprzeklikiwanie), bloki kodu, HTML
 // @match        https://wiki.iglaots.net/*
 // @grant        GM_setClipboard
 // @run-at       document-idle
@@ -87,6 +87,73 @@
     return '<!DOCTYPE html>\n' + kopia.outerHTML;
   }
 
+
+  // --- przeklikiwanie zakladek -------------------------------------------
+  // Wiki laduje tresc zakladek (Start, Functions, Catalogs...) dopiero po kliknieciu, wiec
+  // klikamy kazda po kolei, czekamy na przerysowanie i zbieramy WIDOCZNY tekst.
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  function znajdzZakladki() {
+    var sel = 'a[href*="#tab-"], [data-tab], [data-bs-target^="#tab"], [data-target^="#tab"], [role="tab"], ' +
+              'button[id*="tab" i], [class*="tabs" i] a, [class*="tabs" i] button, [class*="tab-nav" i] *';
+    var lista = [];
+    document.querySelectorAll(sel).forEach(function (e) {
+      if (e.closest('#ig-kopiuj-box')) return;
+      var nazwa = (e.textContent || '').trim().replace(/\s+/g, ' ');
+      if (!nazwa || nazwa.length > 40) return;
+      if (e.children.length > 3) return;
+      if (lista.some(function (x) { return x.el === e || x.el.contains(e) || e.contains(x.el); })) return;
+      if (lista.some(function (x) { return x.nazwa === nazwa; })) return;
+      lista.push({ el: e, nazwa: nazwa });
+    });
+    return lista;
+  }
+
+  function widocznyTekst() {
+    var box = document.getElementById('ig-kopiuj-box');
+    var stary = box ? box.style.display : '';
+    if (box) box.style.display = 'none';
+    var root = document.querySelector('main, article, [class*="content" i], #content') || document.body;
+    var t = (root.innerText || '').trim();
+    if (box) box.style.display = stary;
+    return t;
+  }
+
+  function zbierzZakladki() {
+    var zakladki = znajdzZakladki();
+    if (!zakladki.length) {
+      pokazStatus('Nie znalazlem zakladek, kopiuje widoczny tekst', true);
+      return Promise.resolve(widocznyTekst());
+    }
+    var aktywna = zakladki.find(function (z) {
+      return z.el.classList.contains('active') || z.el.getAttribute('aria-selected') === 'true' ||
+             (z.el.parentElement && z.el.parentElement.classList.contains('active'));
+    });
+    var zebrane = [];
+    var chain = Promise.resolve();
+    zakladki.forEach(function (z) {
+      chain = chain.then(function () {
+        try { z.el.click(); } catch (e) { /* pomijamy */ }
+        return sleep(450).then(function () {
+          zebrane.push({ nazwa: z.nazwa, linie: widocznyTekst().split('\n').map(function (s) { return s.trimEnd(); }) });
+        });
+      });
+    });
+    return chain.then(function () {
+      if (aktywna) { try { aktywna.el.click(); } catch (e) { /* nic */ } }
+      // Linie wspolne dla WSZYSTKICH zakladek (menu boczne itp.) pokazujemy tylko raz.
+      var wspolne = zebrane[0].linie.filter(function (l) {
+        return l.trim() && zebrane.every(function (z) { return z.linie.indexOf(l) !== -1; });
+      });
+      var out = zebrane.map(function (z) {
+        var unikalne = z.linie.filter(function (l) { return wspolne.indexOf(l) === -1; }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+        return '===== ZAKLADKA: ' + z.nazwa + ' =====\n' + unikalne;
+      });
+      out.push('===== WSPOLNE (menu itp.) =====\n' + wspolne.join('\n'));
+      return out.join('\n\n');
+    });
+  }
+
   // --- kopiowanie --------------------------------------------------------
 
   function kopiuj(tekst) {
@@ -150,16 +217,19 @@
       'box-shadow:0 2px 8px rgba(0,0,0,.4)', 'min-width:130px', 'touch-action:manipulation'
     ].join(';');
     b.addEventListener('click', function () {
-      var dane = pobierz();
-      if (!dane) { pokazStatus('Brak danych: ' + nazwa, false); return; }
-      kopiuj(dane).then(function (ok) {
-        pokazStatus(ok ? 'Skopiowano ' + nazwa + ' (' + Math.round(dane.length / 1000) + ' tys. znakow)' : 'Nie udalo sie skopiowac', ok);
-      });
+      pokazStatus('Pracuje...', true);
+      Promise.resolve(pobierz()).then(function (dane) {
+        if (!dane) { pokazStatus('Brak danych: ' + nazwa, false); return; }
+        return kopiuj(dane).then(function (ok) {
+          pokazStatus(ok ? 'Skopiowano ' + nazwa + ' (' + Math.round(dane.length / 1000) + ' tys. znakow)' : 'Nie udalo sie skopiowac', ok);
+        });
+      }).catch(function (e) { pokazStatus('Blad: ' + e.message, false); });
     });
     box.appendChild(b);
   }
 
   przycisk('Kopiuj tekst', '#2563eb', pobierzTekst, 'tekst strony');
+  przycisk('Kopiuj zakładki', '#0f766e', zbierzZakladki, 'wszystkie zakladki');
   przycisk('Kopiuj kod', '#7c3aed', pobierzKod, 'bloki kodu');
   przycisk('Kopiuj HTML', '#475569', pobierzHtml, 'HTML');
 
