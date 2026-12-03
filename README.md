@@ -34,3 +34,9 @@ Po zmianie skryptu podbij `@version` w nagłówku i wrzuć na `main`. Tampermonk
 ## Plany (BBCode do wklejenia w Strażniku)
 
 - [Plan na 20.11.2026 – wejście 17:00 (OFF) i 17:01 (szlachcice), 39 ataków](https://raw.githubusercontent.com/Rokerio/noweRepo/main/plan-2026-11-20.txt)
+
+## Inne skrypty (nie Plemiona)
+
+Link bez `raw.githubusercontent.com`, żeby Sprawdzacz skryptów (który liczy skrypty z Plemion) ich nie zaliczał jako „nie widziany”.
+
+- **IglaOTS wiki – kopiuj źródło strony** (v1.1): trzy przyciski na `wiki.iglaots.net` kopiujące tekst, bloki kodu albo HTML strony, również z ukrytych zakładek. Wygodne na telefonie. [Instaluj](https://github.com/Rokerio/noweRepo/raw/main/iglaots-kopiuj-zrodlo.user.js)
