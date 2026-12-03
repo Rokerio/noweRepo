@@ -3,7 +3,7 @@
 // @namespace    dawid.iglaots.tools
 // @updateURL    https://raw.githubusercontent.com/Rokerio/noweRepo/main/iglaots-kopiuj-zrodlo.user.js
 // @downloadURL  https://raw.githubusercontent.com/Rokerio/noweRepo/main/iglaots-kopiuj-zrodlo.user.js
-// @version      1.2
+// @version      1.3
 // @description  Przyciski do kopiowania tresci strony: tekst, wszystkie zakladki (autoprzeklikiwanie), bloki kodu, HTML
 // @match        https://wiki.iglaots.net/*
 // @grant        GM_setClipboard
@@ -19,7 +19,7 @@
   // textContent zwraca tez ukryte elementy, w przeciwienstwie do innerText.
   function pobierzTekst() {
     var kopia = document.body.cloneNode(true);
-    kopia.querySelectorAll('script, style, noscript, svg, #ig-kopiuj-box').forEach(function (e) { e.remove(); });
+    kopia.querySelectorAll('script, style, noscript, svg, #ig-kopiuj-box, #ig-kopiuj-panel').forEach(function (e) { e.remove(); });
 
     // Przed odczytem wstaw znaki nowej linii miedzy blokami, zeby tekst nie zlewal sie w jedna linie.
     kopia.querySelectorAll('br').forEach(function (e) { e.replaceWith('\n'); });
@@ -44,7 +44,7 @@
     var uzyte = [];
 
     function dodaj(e) {
-      if (e.closest && e.closest('#ig-kopiuj-box')) return;
+      if (e.closest && e.closest('#ig-kopiuj-box, #ig-kopiuj-panel')) return;
       for (var i = 0; i < uzyte.length; i++) {
         if (uzyte[i].contains(e)) return; // juz objete przez rodzica
       }
@@ -186,6 +186,68 @@
     }
   }
 
+
+  // --- okno z wynikiem (niezawodne na telefonie) -------------------------
+  // GM_setClipboard bywa cichym falszywym "sukcesem" na mobilnych przegladarkach, a po
+  // przeklikiwaniu zakladek nie ma juz gestu uzytkownika. Dlatego wynik zawsze pokazujemy
+  // w polu tekstowym i kopiujemy dopiero DRUGIM tapnieciem (swiezy gest) albo recznie.
+  function pokazPanel(dane, nazwa) {
+    var stary = document.getElementById('ig-kopiuj-panel');
+    if (stary) stary.remove();
+
+    var p = document.createElement('div');
+    p.id = 'ig-kopiuj-panel';
+    p.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.85);display:flex;flex-direction:column;padding:12px;gap:8px;font-family:system-ui,sans-serif;';
+
+    var naglowek = document.createElement('div');
+    naglowek.style.cssText = 'color:#fff;font-size:14px;';
+    naglowek.textContent = nazwa + ': ' + dane.length + ' znakow. Dotknij "Kopiuj do schowka", potem wklej w czacie.';
+    p.appendChild(naglowek);
+
+    var ta = document.createElement('textarea');
+    ta.value = dane;
+    ta.readOnly = true;
+    ta.style.cssText = 'flex:1;width:100%;box-sizing:border-box;font-size:12px;font-family:monospace;background:#fff;color:#000;border-radius:8px;padding:8px;';
+    p.appendChild(ta);
+
+    var wiersz = document.createElement('div');
+    wiersz.style.cssText = 'display:flex;gap:8px;';
+
+    function mk(txt, kolor, fn) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = txt;
+      b.style.cssText = 'flex:1;background:' + kolor + ';color:#fff;border:0;border-radius:24px;padding:14px;font-size:16px;font-weight:600;';
+      b.addEventListener('click', fn);
+      wiersz.appendChild(b);
+      return b;
+    }
+
+    var kb = mk('Kopiuj do schowka', '#14803c', function () {
+      var ok = false;
+      try {
+        ta.focus();
+        ta.select();
+        ta.setSelectionRange(0, ta.value.length);
+        ok = document.execCommand('copy');
+      } catch (e) { ok = false; }
+      var koniec = function (ok2) {
+        kb.textContent = ok2 ? 'Skopiowano - wklej w czacie' : 'Nie wyszlo: zaznacz tekst recznie';
+        kb.style.background = ok2 ? '#14803c' : '#b42318';
+      };
+      if (ok) { koniec(true); return; }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(dane).then(function () { koniec(true); }, function () { koniec(false); });
+      } else { koniec(false); }
+    });
+    mk('Zamknij', '#475569', function () { p.remove(); });
+
+    p.appendChild(wiersz);
+    document.body.appendChild(p);
+    ta.focus();
+    ta.select();
+  }
+
   // --- interfejs (duze przyciski pod kciuk) ------------------------------
 
   var box = document.createElement('div');
@@ -220,9 +282,8 @@
       pokazStatus('Pracuje...', true);
       Promise.resolve(pobierz()).then(function (dane) {
         if (!dane) { pokazStatus('Brak danych: ' + nazwa, false); return; }
-        return kopiuj(dane).then(function (ok) {
-          pokazStatus(ok ? 'Skopiowano ' + nazwa + ' (' + Math.round(dane.length / 1000) + ' tys. znakow)' : 'Nie udalo sie skopiowac', ok);
-        });
+        kopiuj(dane);            // proba automatyczna (moze sie nie udac, wiec nie ufamy jej)
+        pokazPanel(dane, nazwa); // pewna droga: okno z tekstem i przyciskiem kopiowania
       }).catch(function (e) { pokazStatus('Blad: ' + e.message, false); });
     });
     box.appendChild(b);

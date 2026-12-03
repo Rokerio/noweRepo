@@ -39,4 +39,4 @@ Po zmianie skryptu podbij `@version` w nagłówku i wrzuć na `main`. Tampermonk
 
 Link bez `raw.githubusercontent.com`, żeby Sprawdzacz skryptów (który liczy skrypty z Plemion) ich nie zaliczał jako „nie widziany”.
 
-- **IglaOTS wiki – kopiuj źródło strony** (v1.2): przyciski na `wiki.iglaots.net` kopiujące tekst, wszystkie zakładki (sam je przeklikuje), bloki kodu albo HTML strony. Wygodne na telefonie. [Instaluj](https://github.com/Rokerio/noweRepo/raw/main/iglaots-kopiuj-zrodlo.user.js)
+- **IglaOTS wiki – kopiuj źródło strony** (v1.3): przyciski na `wiki.iglaots.net` kopiujące tekst, wszystkie zakładki (sam je przeklikuje), bloki kodu albo HTML strony; wynik pokazuje w oknie z przyciskiem kopiowania. Wygodne na telefonie. [Instaluj](https://github.com/Rokerio/noweRepo/raw/main/iglaots-kopiuj-zrodlo.user.js)
